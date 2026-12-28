@@ -11,21 +11,14 @@ import About from "./pages/About";
 function App() {
   return (
     <Routes>
-      {/* Public */}
       <Route path="/" element={<Welcome />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/logout" element={<Logout />} />
       <Route path="/about" element={<About />} />
 
-      {/* Protected */}
-      <Route
-        element={
-          <ProtectedRoute>
-            {/* All protected pages go inside */}
-          </ProtectedRoute>
-        }
-      >
+      {/* Protected pages render through ProtectedRoute's Outlet. */}
+      <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/relationship" element={<RelationshipPage />} />
       </Route>
