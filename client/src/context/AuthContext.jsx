@@ -3,55 +3,69 @@ import * as authService from "../services/authService";
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
+function readStoredUser() {
+  try {
     const raw = localStorage.getItem("user");
     return raw ? JSON.parse(raw) : null;
-  });
+  } catch {
+    localStorage.removeItem("user");
+    return null;
+  }
+}
 
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(readStoredUser);
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [loading, setLoading] = useState(true);
 
-  // On app start: if token exists, confirm it by calling /auth/me
   useEffect(() => {
-    const t = localStorage.getItem("token");
-    if (!t) {
+    const storedToken = localStorage.getItem("token");
+    if (!storedToken) {
       setLoading(false);
       return;
     }
 
+    let active = true;
     authService
       .me()
-      .then(({ user: u }) => {
-        localStorage.setItem("user", JSON.stringify(u));
-        setUser(u);
-        setToken(t);
+      .then(({ user: currentUser }) => {
+        if (!active) return;
+        localStorage.setItem("user", JSON.stringify(currentUser));
+        setUser(currentUser);
+        setToken(storedToken);
       })
       .catch(() => {
+        if (!active) return;
         localStorage.removeItem("token");
         localStorage.removeItem("user");
         setToken(null);
         setUser(null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const signup = async (payload) => {
-    const { token: t, user: u } = await authService.signup(payload);
-    localStorage.setItem("token", t);
-    localStorage.setItem("user", JSON.stringify(u));
-    setToken(t);
-    setUser(u);
-    return u;
+    const { token: nextToken, user: nextUser } = await authService.signup(payload);
+    localStorage.setItem("token", nextToken);
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setToken(nextToken);
+    setUser(nextUser);
+    return nextUser;
   };
 
   const login = async (payload) => {
-    const { token: t, user: u } = await authService.login(payload);
-    localStorage.setItem("token", t);
-    localStorage.setItem("user", JSON.stringify(u));
-    setToken(t);
-    setUser(u);
-    return u;
+    const { token: nextToken, user: nextUser } = await authService.login(payload);
+    localStorage.setItem("token", nextToken);
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setToken(nextToken);
+    setUser(nextUser);
+    return nextUser;
   };
 
   const logout = () => {
@@ -70,7 +84,7 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
-  return ctx;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within an AuthProvider");
+  return context;
 }
